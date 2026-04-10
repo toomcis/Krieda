@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}forgot password{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1><span>reset</span> password</h1>
+  {% if not sent %}
+    <form method="POST">
+      <div class="field">
+        <label>your email</label>
+        <input type="email" name="email" autofocus required autocomplete="email">
+      </div>
+      <button type="submit" class="btn btn--primary btn--full">send reset link</button>
+    </form>
+  {% else %}
+    <p class="text-sm text-muted">
+      Check your email for a reset link.
+      In dev mode the link is shown in the flash message above.
+    </p>
+  {% endif %}
+  <div class="auth__footer mt1">
+    <a href="{{ url_for('auth.login') }}">back to login</a>
+  </div>
+</div>
+{% endblock %}

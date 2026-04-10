@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}2fa setup{% endblock %}
+{% block content %}
+<div class="auth" style="max-width:440px">
+  {% if current_user.totp_enabled %}
+    <h1>disable <span>two-factor auth</span></h1>
+    <p class="text-sm text-muted" style="margin-bottom:1.5rem">
+      2FA is currently enabled on your account.
+    </p>
+    <form method="POST">
+      <input type="hidden" name="action" value="disable">
+      <button type="submit" class="btn btn--danger btn--full">disable 2fa</button>
+    </form>
+  {% else %}
+    <h1>enable <span>two-factor auth</span></h1>
+    <p class="text-sm text-muted" style="margin-bottom:1rem">
+      Scan this QR code with your authenticator app, then enter the 6-digit code to confirm.
+    </p>
+    <div style="background:#fff;display:inline-block;padding:.5rem;border-radius:3px;margin-bottom:1.25rem">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data={{ qr_url | urlencode }}"
+           width="180" height="180" alt="2FA QR code">
+    </div>
+    <p class="text-xs text-muted" style="margin-bottom:1.25rem;word-break:break-all">
+      manual key: <span class="text-mono">{{ secret }}</span>
+    </p>
+    <form method="POST">
+      <input type="hidden" name="action" value="enable">
+      <input type="hidden" name="secret" value="{{ secret }}">
+      <div class="field">
+        <label>confirm code</label>
+        <input type="text" name="code" autofocus inputmode="numeric"
+               pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+      </div>
+      <button type="submit" class="btn btn--primary btn--full">enable 2fa</button>
+    </form>
+  {% endif %}
+  <div class="auth__footer mt1">
+    <a href="{{ url_for('notes.browse_editor') }}">back to my notes</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}search{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="ph">
+    <h1>search</h1>
+    <p>full-text search across all public notes &nbsp;·&nbsp;
+      <span class="text-mono text-xs">tip: use t(tag -excluded) syntax in query</span>
+    </p>
+  </div>
+
+  <form method="GET" id="search-form">
+    <div class="search-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="search notes… or t(tag -exclude)"
+             autofocus autocomplete="off" class="inp">
+      <button type="submit" class="btn btn--primary">search</button>
+      <button type="button" class="btn btn--sm" onclick="toggleTags()"
+              id="tag-toggle-btn">
+        filters{% if include_tags or exclude_tags or subject_filter or status_filter %}
+          <span style="color:var(--text2)"> ({{ (include_tags|length) + (exclude_tags|length) + (1 if subject_filter else 0) + (1 if status_filter else 0) }})</span>
+        {% endif %}
+      </button>
+    </div>
+
+    <!-- Hidden tag inputs -->
+    {% for t in include_tags %}
+      <input type="hidden" name="itag" value="{{ t }}">
+    {% endfor %}
+    {% for t in exclude_tags %}
+      <input type="hidden" name="xtag" value="{{ t }}">
+    {% endfor %}
+
+    <!-- Filter panel -->
+    <div class="tag-filter-panel" id="tag-panel"
+         style="display:{% if include_tags or exclude_tags or subject_filter or status_filter %}block{% else %}none{% endif %};margin-bottom:1.25rem">
+
+      <div class="filter-panel__row" style="margin-bottom:.75rem">
+        <select name="subject" style="background:var(--bg1);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:var(--r);font-size:.8rem;outline:none">
+          <option value="">all subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.slug }}" {% if subject_filter == s.slug %}selected{% endif %}>
+              {{ s.name }} ({{ s.slug }})
+            </option>
+          {% endfor %}
+        </select>
+        <select name="status" style="background:var(--bg1);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:var(--r);font-size:.8rem;outline:none">
+          <option value="">all statuses</option>
+          {% for st in ['incomplete','in-progress','done'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        {% if include_tags or exclude_tags or subject_filter or status_filter %}
+          <a href="/search{% if q %}?q={{ q | urlencode }}{% endif %}" class="btn btn--sm">clear filters</a>
+        {% endif %}
+      </div>
+
+      <div class="tag-filter-panel__section">
+        <span class="tag-filter-panel__label">include tags</span>
+        <div class="tag-filter-panel__tags" id="itag-area">
+          {% for tag in all_tags %}
+            <button type="button"
+                    class="tag tag-filter-btn {% if tag in include_tags %}tag-filter-btn--include{% endif %}"
+                    onclick="toggleTag('include', '{{ tag }}')">{{ tag }}</button>
+          {% endfor %}
+        </div>
+        <input type="text" placeholder="search tags…" class="tag-search-input"
+               oninput="filterTagBtns(this, 'itag-area')">
+      </div>
+
+      <div class="tag-filter-panel__section" style="margin-top:.75rem">
+        <span class="tag-filter-panel__label">exclude tags</span>
+        <div class="tag-filter-panel__tags" id="xtag-area">
+          {% for tag in all_tags %}
+            <button type="button"
+                    class="tag tag-filter-btn {% if tag in exclude_tags %}tag-filter-btn--exclude{% endif %}"
+                    onclick="toggleTag('exclude', '{{ tag }}')">{{ tag }}</button>
+          {% endfor %}
+        </div>
+        <input type="text" placeholder="search tags…" class="tag-search-input"
+               oninput="filterTagBtns(this, 'xtag-area')">
+      </div>
+    </div>
+  </form>
+
+  {% if q or include_tags or exclude_tags or subject_filter or status_filter %}
+    {% if results %}
+      <p class="text-xs text-muted" style="margin-bottom:1rem">
+        {{ results|length }} result{% if results|length != 1 %}s{% endif %}
+        {% if q %} for <b>{{ q }}</b>{% endif %}
+      </p>
+      {% for r in results %}
+        <a class="search-result"
+           href="{{ url_for('notes.view_short', subject_slug=r.subject_slug or '__', note_slug=r.slug) }}">
+          <div class="search-result__title">{{ r.title or r.slug }}</div>
+          {% if r.snip %}
+            <div class="search-result__snip">{{ r.snip | safe }}</div>
+          {% endif %}
+          <div class="search-result__meta">
+            {% if r.subject_slug %}<span>{{ r.subject_slug }}</span>{% endif %}
+            <span>{{ r.username }}</span>
+            {% if r.class_date %}<span>{{ r.class_date }}</span>{% endif %}
+            <span class="badge badge--{{ r.status }}">{{ r.status }}</span>
+          </div>
+        </a>
+      {% endfor %}
+    {% else %}
+      <div class="empty">no results found</div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleTags() {
+  const panel = document.getElementById('tag-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function toggleTag(type, tag) {
+  const form = document.getElementById('search-form');
+  const paramName = type === 'include' ? 'itag' : 'xtag';
+  const existing = [...form.querySelectorAll(`input[name="${paramName}"]`)];
+  const found = existing.find(i => i.value === tag);
+  if (found) {
+    found.remove();
+  } else {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = paramName;
+    input.value = tag;
+    form.appendChild(input);
+  }
+  form.submit();
+}
+
+function filterTagBtns(input, areaId) {
+  const q = input.value.toLowerCase();
+  document.querySelectorAll(`#${areaId} .tag-filter-btn`).forEach(btn => {
+    btn.style.display = btn.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

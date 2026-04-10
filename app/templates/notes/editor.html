@@ -1,0 +1,509 @@
+{% extends 'base.html' %}
+{% block title %}{% if note %}{{ note.title or note.slug }}{% else %}new note{% endif %} — editor{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>body { overflow: hidden; }</style>
+{% endblock %}
+{% block content %}
+
+<div class="editor-shell" id="shell">
+
+  <!-- Editor pane — full width, clean surface -->
+  <div class="editor-pane" id="editor-pane">
+
+    <!-- Floating toolbar (left-anchored by default, draggable) -->
+    <div class="ftb" id="ftb">
+      <span data-handle title="drag to move">
+        <svg width="10" height="16" viewBox="0 0 10 20" fill="currentColor" opacity=".5">
+          <circle cx="3" cy="3"  r="1.5"/><circle cx="7" cy="3"  r="1.5"/>
+          <circle cx="3" cy="10" r="1.5"/><circle cx="7" cy="10" r="1.5"/>
+          <circle cx="3" cy="17" r="1.5"/><circle cx="7" cy="17" r="1.5"/>
+        </svg>
+      </span>
+
+      <select class="ftb-select" id="ftb-heading" title="Paragraph / Heading">
+        <option value="">¶</option>
+        <option value="# ">H1</option>
+        <option value="## ">H2</option>
+        <option value="### ">H3</option>
+        <option value="#### ">H4</option>
+      </select>
+
+      <div class="ftb-sep"></div>
+
+      <button class="ftb-btn" data-action="bold"      title="Bold (Ctrl+B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="italic"    title="Italic (Ctrl+I)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="code"      title="Inline code (Ctrl+E)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="highlight" title="Highlight (Ctrl+H)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4"/><path d="m21.378 3.626-9.2 9.2a2 2 0 0 0-.52.96l-.35 1.64 1.64-.35a2 2 0 0 0 .96-.52l9.2-9.2a1.5 1.5 0 0 0-1.73-2.73z"/></svg>
+      </button>
+
+      <div class="ftb-sep"></div>
+
+      <button class="ftb-btn" data-action="ul"        title="Bullet list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1.5" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="ol"        title="Numbered list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="quote"     title="Blockquote">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="link"      title="Insert link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="notelink"  title="Link to note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      </button>
+
+      <div class="ftb-sep"></div>
+
+      <button class="ftb-btn" data-action="hr"           title="Horizontal rule">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="12" x2="22" y2="12"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="table"        title="Insert table">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="align-left"   title="Align left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="align-center" title="Align center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </button>
+      <button class="ftb-btn" data-action="align-right"  title="Align right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Floating settings button — top-right, always visible -->
+    <button class="settings-fab" id="settings-fab" title="Settings (Ctrl+,)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+
+    <!-- CodeMirror host -->
+    <div class="cm-host" id="cm-host"></div>
+  </div>
+
+  <!-- Settings sidebar -->
+  <div class="settings-sidebar" id="settings-sidebar">
+    <div class="settings-sidebar__header">
+      <span>settings</span>
+      <button class="settings-sidebar__close" id="settings-close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-sidebar__body">
+
+      <!-- Mode toggle -->
+      <div class="sb-section">
+        <div class="sb-label">editor mode</div>
+        <div class="sb-mode-toggle">
+          <button class="sb-mode-btn is-active" id="mode-live" data-mode="live">Live</button>
+          <button class="sb-mode-btn" id="mode-code" data-mode="code">Code</button>
+        </div>
+      </div>
+
+      <!-- Title -->
+      <div class="sb-section">
+        <label class="sb-label" for="f-title">title</label>
+        <input class="sb-input" type="text" id="f-title" placeholder="(optional)">
+      </div>
+
+      <!-- Subject -->
+      <div class="sb-section">
+        <label class="sb-label" for="f-subject">subject</label>
+        <select class="sb-input" id="f-subject">
+          <option value="">-- select --</option>
+          {% for s in subjects %}
+            <option value="{{ s.slug }}"
+              {% if note and note.subject_slug == s.slug %}selected{% endif %}>
+              {{ s.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Slug -->
+      <div class="sb-section">
+        <label class="sb-label" for="f-slug">slug</label>
+        <input class="sb-input" type="text" id="f-slug"
+               placeholder="default: today's date"
+               value="{{ note.slug if note else '' }}">
+      </div>
+
+      <!-- Status -->
+      <div class="sb-section">
+        <label class="sb-label" for="f-status">status</label>
+        <select class="sb-input" id="f-status">
+          {% for st in ['incomplete','in-progress','done'] %}
+            <option value="{{ st }}"
+              {% if (note and note.status == st) or (not note and st == 'incomplete') %}selected{% endif %}>
+              {{ st }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Class date -->
+      <div class="sb-section">
+        <label class="sb-label" for="f-classdate">class date</label>
+        <input class="sb-input" type="date" id="f-classdate" value="{{ note.class_date or '' }}">
+      </div>
+
+      <!-- Public toggle -->
+      <div class="sb-section sb-section--row">
+        <span class="sb-label">public</span>
+        <label class="sb-toggle">
+          <input type="checkbox" id="f-public"
+                 {% if not note or note.is_public %}checked{% endif %}>
+          <span class="sb-toggle__track"></span>
+        </label>
+      </div>
+
+      <!-- Tags -->
+      <div class="sb-section">
+        <div class="sb-label">tags</div>
+        <div class="tags-input" id="tags-wrap"></div>
+      </div>
+
+      <!-- Stats (live word/char count) -->
+      <div class="sb-section sb-section--stats">
+        <span id="stat-words">0 words</span>
+        <span id="stat-chars">0 chars</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="sb-section sb-section--actions">
+        <button class="btn btn--primary btn--full" id="btn-save">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          save
+        </button>
+        <span class="save-status" id="save-status">unsaved</span>
+      </div>
+
+      {% if note %}
+      <div class="sb-section sb-section--actions">
+        <button class="btn btn--sm" id="btn-fork">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v6"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          fork
+        </button>
+        <button class="btn btn--sm btn--danger" id="btn-delete">delete</button>
+      </div>
+      {% endif %}
+
+      {% if fork_parent %}
+      <div class="sb-section">
+        <div class="sb-label">forked from</div>
+        <a class="sb-fork-link" href="/v/{{ fork_parent.subject_slug }}/{{ fork_parent.slug }}" target="_blank">
+          {{ fork_parent.title or fork_parent.slug }} <span>by {{ fork_parent.username }}</span>
+        </a>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+
+</div>
+
+<!-- AI popup -->
+<div id="ai-popup" class="ai-popup" style="display:none">
+  <div class="ai-popup__header">
+    <span class="ai-popup__title">AI tools</span>
+    <div class="ai-popup__tabs">
+      <button class="ai-ptab is-active" data-tab="format">format</button>
+      <button class="ai-ptab" data-tab="chat">chat</button>
+    </div>
+    <button class="ai-popup__close" id="ai-popup-close">✕</button>
+  </div>
+  <div class="ai-popup__body" id="ai-tab-format">
+    <p class="ai-popup__hint">AI will reformat your current note. You can accept or reject the result.</p>
+    <div class="ai-popup__actions">
+      <button class="btn btn--primary btn--sm" id="ai-btn-format">format note</button>
+      <span class="ai-stats" id="ai-format-stats"></span>
+    </div>
+  </div>
+  <div class="ai-popup__body" id="ai-tab-chat" style="display:none">
+    <div class="ai-chat-log" id="ai-chat-log"></div>
+    <div class="ai-chat-input-row">
+      <textarea class="ai-chat-input" id="ai-chat-input" placeholder="flashcards, summary, quiz…" rows="2"></textarea>
+      <button class="btn btn--primary btn--sm" id="ai-chat-send">send</button>
+    </div>
+    <div class="ai-chat-presets">
+      <button class="btn btn--sm ai-preset" data-prompt="Create flashcards from this note in Q: A: format">flashcards</button>
+      <button class="btn btn--sm ai-preset" data-prompt="Summarize this note as 5 bullet points">summary</button>
+      <button class="btn btn--sm ai-preset" data-prompt="Create a cheat sheet from this note">cheat sheet</button>
+      <button class="btn btn--sm ai-preset" data-prompt="Quiz me on this note with 5 questions">quiz me</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script type="module">
+import { createEditor, rebuildEditor } from '/static/js/editor.js';
+import { initToolbar }                 from '/static/js/toolbar.js';
+import { initContextMenu }             from '/static/js/context-menu.js';
+
+const NOTE_ID      = {{ (note.id | string) if note else 'null' }};
+const INIT_CONTENT = {{ (note.content if note else '') | tojson }};
+const INIT_TAGS    = {{ tags | tojson }};
+const AI_ENABLED   = {{ 'true' if ai_enabled else 'false' }};
+
+let currentId  = NOTE_ID;
+let liveMode   = true;
+let edInstance = null;
+
+const statusEl  = document.getElementById('save-status');
+const cmHost    = document.getElementById('cm-host');
+const shell     = document.getElementById('shell');
+
+// ── Build editor ──────────────────────────────────────────────────
+function buildEditor(content, live) {
+  edInstance = createEditor({
+    container: cmHost,
+    content,
+    liveMode: live,
+    onChange(txt) {
+      statusEl.textContent = 'unsaved';
+      autosave();
+      App.saveDraft(currentId, txt);
+    },
+    onStats({ words, chars }) {
+      document.getElementById('stat-words').textContent = words + ' words';
+      document.getElementById('stat-chars').textContent = chars + ' chars';
+    },
+  });
+}
+
+buildEditor(INIT_CONTENT, true);
+
+// ── Draft restore ─────────────────────────────────────────────────
+App.checkAndShowDraftBanner(currentId, INIT_CONTENT, restored => {
+  edInstance.replaceContent(restored);
+  statusEl.textContent = 'unsaved (draft restored)';
+});
+
+// ── Tags ──────────────────────────────────────────────────────────
+const tagManager = new App.TagInput(document.getElementById('tags-wrap'), INIT_TAGS);
+
+// ── Settings sidebar ──────────────────────────────────────────────
+const sidebar    = document.getElementById('settings-sidebar');
+const fabBtn     = document.getElementById('settings-fab');
+const closeBtn   = document.getElementById('settings-close');
+let sidebarOpen  = false;
+
+function setSidebar(open) {
+  sidebarOpen = open;
+  sidebar.classList.toggle('is-open', open);
+  shell.classList.toggle('sidebar-open', open);
+  fabBtn.classList.toggle('is-active', open);
+}
+
+fabBtn.addEventListener('click',  () => setSidebar(!sidebarOpen));
+closeBtn.addEventListener('click', () => setSidebar(false));
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); setSidebar(!sidebarOpen); }
+  if (e.key === 'Escape' && sidebarOpen) setSidebar(false);
+});
+
+// ── Mode switch ───────────────────────────────────────────────────
+document.querySelectorAll('.sb-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newMode = btn.dataset.mode === 'live';
+    if (newMode === liveMode) return;
+    liveMode = newMode;
+    document.querySelectorAll('.sb-mode-btn').forEach(b => b.classList.toggle('is-active', b.dataset.mode === btn.dataset.mode));
+    const content = edInstance.getContent();
+    edInstance = rebuildEditor({ container: cmHost, content, liveMode, onChange(txt) {
+      statusEl.textContent = 'unsaved'; autosave(); App.saveDraft(currentId, txt);
+    }, onStats({ words, chars }) {
+      document.getElementById('stat-words').textContent = words + ' words';
+      document.getElementById('stat-chars').textContent = chars + ' chars';
+    }});
+    initToolbar(document.getElementById('editor-pane'), document.getElementById('ftb'));
+  });
+});
+
+// ── Toolbar ───────────────────────────────────────────────────────
+const noteLinkPopup = App.NoteLinkPopup(edInstance);
+initToolbar(document.getElementById('editor-pane'), document.getElementById('ftb'));
+
+const ACTIONS = {
+  bold:         () => edInstance.wrap('**', '**'),
+  italic:       () => edInstance.wrap('*', '*'),
+  code:         () => edInstance.wrap('`', '`'),
+  highlight:    () => edInstance.wrap('==', '=='),
+  ul:           () => edInstance.lineStart('- '),
+  ol:           () => edInstance.lineStart('1. '),
+  quote:        () => edInstance.lineStart('> '),
+  hr:           () => edInstance.wrap('\n\n---\n\n', ''),
+  table:        () => edInstance.wrap('\n| Col 1 | Col 2 |\n|---|---|\n| Cell | Cell |\n', ''),
+  'align-left':   () => edInstance.wrap('<div style="text-align:left">\n', '\n</div>'),
+  'align-center': () => edInstance.wrap('<div style="text-align:center">\n', '\n</div>'),
+  'align-right':  () => edInstance.wrap('<div style="text-align:right">\n', '\n</div>'),
+  link: () => {
+    const sel = edInstance.view.state.sliceDoc(edInstance.view.state.selection.main.from, edInstance.view.state.selection.main.to);
+    edInstance.wrap('[' + (sel || 'text'), '](url)');
+  },
+  notelink: () => {
+    const view = edInstance.view;
+    const sel  = view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
+    const coords = view.coordsAtPos(view.state.selection.main.from);
+    noteLinkPopup.show(coords?.left ?? 200, (coords?.bottom ?? 200) + 8, sel,
+      (text, url) => edInstance.insertNoteLink(view, text, url));
+  },
+};
+
+document.querySelectorAll('.ftb-btn').forEach(btn =>
+  btn.addEventListener('click', () => ACTIONS[btn.dataset.action]?.())
+);
+document.getElementById('ftb-heading').addEventListener('change', e => {
+  if (e.target.value) { edInstance.lineStart(e.target.value); e.target.value = ''; }
+  edInstance.view.focus();
+});
+
+// ── Save ──────────────────────────────────────────────────────────
+function payload() {
+  return {
+    title:        document.getElementById('f-title').value.trim() || null,
+    subject_slug: document.getElementById('f-subject').value,
+    slug:         document.getElementById('f-slug').value.trim(),
+    status:       document.getElementById('f-status').value,
+    class_date:   document.getElementById('f-classdate').value || null,
+    is_public:    document.getElementById('f-public').checked ? 1 : 0,
+    tags:         tagManager.getTags(),
+    content:      edInstance.getContent(),
+  };
+}
+
+async function doSave() {
+  const p = payload();
+  if (!p.subject_slug) {
+    statusEl.textContent = 'open settings → pick a subject';
+    statusEl.style.color = '#b94040';
+    setTimeout(() => { statusEl.textContent = 'unsaved'; statusEl.style.color = ''; }, 3000);
+    setSidebar(true);
+    return;
+  }
+  statusEl.textContent = 'saving…'; statusEl.style.color = '';
+  try {
+    const data = await App.saveNote(currentId, p);
+    if (data.ok) {
+      currentId = data.id; statusEl.textContent = 'saved';
+      App.clearDraft(NOTE_ID);
+      if (!NOTE_ID && data.subject_slug)
+        history.replaceState({}, '', `/e/${data.subject_slug}/${data.slug}`);
+    } else { statusEl.textContent = data.error || 'error'; }
+  } catch { statusEl.textContent = 'error'; }
+}
+
+const autosave = App.debounce(doSave, 1600);
+
+document.getElementById('btn-save').addEventListener('click', doSave);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); doSave(); }
+});
+
+document.getElementById('btn-delete')?.addEventListener('click', () => {
+  if (currentId) App.deleteNote(currentId);
+});
+document.getElementById('btn-fork')?.addEventListener('click', async () => {
+  if (!currentId) return;
+  const d = await (await fetch(`/api/notes/fork/${currentId}`, { method:'POST' })).json();
+  if (d.ok) window.location.href = `/e/${d.subject_slug}/${d.slug}`;
+});
+
+// ── AI popup ──────────────────────────────────────────────────────
+const aiPopup  = document.getElementById('ai-popup');
+const aiTabs   = document.querySelectorAll('.ai-ptab');
+const aiPanels = { format: document.getElementById('ai-tab-format'), chat: document.getElementById('ai-tab-chat') };
+
+function switchAiTab(tab) {
+  aiTabs.forEach(b => b.classList.toggle('is-active', b.dataset.tab === tab));
+  Object.entries(aiPanels).forEach(([k, el]) => el.style.display = k === tab ? 'flex' : 'none');
+}
+
+window.openAiPopup = (tab='format') => {
+  if (!AI_ENABLED) return;
+  aiPopup.style.display = 'flex'; switchAiTab(tab);
+};
+
+aiTabs.forEach(b => b.addEventListener('click', () => switchAiTab(b.dataset.tab)));
+document.getElementById('ai-popup-close').addEventListener('click', () => aiPopup.style.display='none');
+document.addEventListener('keydown', e => {
+  if (e.key==='Escape') aiPopup.style.display='none';
+  if ((e.ctrlKey||e.metaKey)&&e.key==='k') { e.preventDefault(); window.openAiPopup(); }
+});
+
+const aiDiff  = App.AIDiff(document.getElementById('cm-host'));
+const statsEl = document.getElementById('ai-format-stats');
+
+document.getElementById('ai-btn-format')?.addEventListener('click', async () => {
+  const content = edInstance.getContent(); if (!content.trim()) return;
+  aiPopup.style.display = 'none';
+  const streamBody = aiDiff.showStreaming(document.getElementById('editor-pane'));
+  let acc='', toks=0; const t0=Date.now();
+  const fd=new FormData(); fd.append('text', content);
+  try {
+    const resp=await fetch('/ai/format-text',{method:'POST',body:fd});
+    const reader=resp.body.getReader(); const dec=new TextDecoder(); let buf='';
+    while(true){
+      const{done,value}=await reader.read(); if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n'); buf=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
+        try{
+          const d=JSON.parse(line.slice(6));
+          if(d.error){aiDiff.dismiss();break;}
+          if(d.token!==undefined){acc+=d.token;toks++;streamBody.innerHTML=marked.parse(acc);statsEl.textContent=`${toks} tok · ${Math.round(toks/((Date.now()-t0)/1000))} tok/s`;}
+          if(d.done){aiDiff.dismiss();aiDiff.show(content,acc,ok=>{edInstance.replaceContent(ok);autosave();},()=>{});}
+        }catch(_){}
+      }
+    }
+  }catch(err){aiDiff.dismiss();console.error('AI',err);}
+});
+
+const chatLog=document.getElementById('ai-chat-log'), chatInput=document.getElementById('ai-chat-input');
+document.querySelectorAll('.ai-preset').forEach(btn=>btn.addEventListener('click',()=>{chatInput.value=btn.dataset.prompt;switchAiTab('chat');sendChat();}));
+chatInput?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}});
+document.getElementById('ai-chat-send')?.addEventListener('click',sendChat);
+
+async function sendChat(){
+  const msg=chatInput.value.trim(); if(!msg)return; chatInput.value='';
+  appendMsg('user',msg); const aiEl=appendMsg('ai','');
+  const fd=new FormData(); fd.append('text',`Note:\n\n${edInstance.getContent()}\n\n---\n\n${msg}`);
+  try{
+    const resp=await fetch('/ai/chat',{method:'POST',body:fd});
+    const reader=resp.body.getReader(); const dec=new TextDecoder(); let buf='',rt='';
+    while(true){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();for(const line of lines){if(!line.startsWith('data: '))continue;try{const d=JSON.parse(line.slice(6));if(d.token){rt+=d.token;aiEl.innerHTML=marked.parse(rt);chatLog.scrollTop=chatLog.scrollHeight;}}catch(_){}}}
+  }catch{aiEl.innerHTML='<span style="color:#b94040">connection error</span>';}
+}
+
+function appendMsg(role,content){
+  const el=document.createElement('div'); el.className=`ai-chat-msg ai-chat-msg--${role}`;
+  if(content)el.innerHTML=marked.parse(content);
+  chatLog.appendChild(el); chatLog.scrollTop=chatLog.scrollHeight; return el;
+}
+
+// ── Context menu ──────────────────────────────────────────────────
+initContextMenu({
+  aiEnabled:   AI_ENABLED,
+  onBold:      () => ACTIONS.bold(),
+  onItalic:    () => ACTIONS.italic(),
+  onHighlight: () => ACTIONS.highlight(),
+  onLink:      () => ACTIONS.link(),
+  onNoteLink:  () => ACTIONS.notelink(),
+  onAiFormat:  () => document.getElementById('ai-btn-format')?.click(),
+  onFork:      () => document.getElementById('btn-fork')?.click(),
+  noteId:      currentId,
+});
+</script>
+{% endblock %}

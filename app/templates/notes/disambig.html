@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ note_slug }} — choose{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="ph">
+    <h1>{{ note_slug }}</h1>
+    <p>{{ matches|length }} notes found under <span class="text-mono">{{ subject_slug }}</span> — pick one</p>
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:var(--r);overflow:hidden">
+    {% for m in matches %}
+      <a class="disambig-item"
+         href="{{ url_for('notes.view_note', username=m.username, subject_slug=subject_slug, note_slug=note_slug) }}">
+        <span class="text-mono text-xs" style="min-width:120px;color:var(--text3)">{{ m.username }}</span>
+        <span style="flex:1">{{ m.title or m.slug }}</span>
+        <span class="badge badge--{{ m.status }}">{{ m.status }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}{{ note.title or note.slug }}{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="note-view">
+
+  <div style="margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border)">
+    <div class="row" style="margin-bottom:.6rem">
+      <span class="badge badge--{{ note.status }}">{{ note.status }}</span>
+      {% if current_user.is_authenticated and current_user.username == note.username %}
+        <a class="btn btn--sm ml-auto"
+           href="{{ url_for('notes.edit_note', subject_slug=note.subject_slug, note_slug=note.slug) }}">edit</a>
+      {% endif %}
+    </div>
+
+    <h1 class="note-view__title">{{ note.title or note.slug }}</h1>
+
+    <div class="note-view__meta">
+      {% if note.subject_name %}<span>{{ note.subject_name }}</span>{% endif %}
+      <span class="text-mono">{{ note.username }}</span>
+      {% if note.class_date %}<span>{{ note.class_date }}</span>{% endif %}
+      <span>{{ note.updated_at | ts }}</span>
+    </div>
+
+    {% if tags %}
+      <div class="tags mt1">
+        {% for tag in tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="note-view__actions">
+      <a class="btn btn--sm"
+         href="{{ url_for('notes.export_note', username=note.username, subject_slug=note.subject_slug, note_slug=note.slug, fmt='md') }}">.md</a>
+      <a class="btn btn--sm"
+         href="{{ url_for('notes.export_note', username=note.username, subject_slug=note.subject_slug, note_slug=note.slug, fmt='docx') }}">.docx</a>
+      <a class="btn btn--sm"
+         href="{{ url_for('notes.export_note', username=note.username, subject_slug=note.subject_slug, note_slug=note.slug, fmt='pdf') }}">.pdf</a>
+      <button class="btn btn--sm" onclick="navigator.clipboard.writeText(location.href)">copy link</button>
+    </div>
+  </div>
+
+  <div class="prose" id="prose"></div>
+
+  {% if similar %}
+    <div class="similar">
+      <div class="similar__heading">similar notes marked as done</div>
+      {% for s in similar %}
+        <a class="similar-item"
+           href="{{ url_for('notes.view_short', subject_slug=s.subject_slug, note_slug=s.slug) }}">
+          <span style="flex:1">{{ s.title or s.slug }}</span>
+          <span class="similar-item__user">{{ s.username }}</span>
+          <span class="badge badge--done">done</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('prose').innerHTML = marked.parse({{ note.content | tojson }});
+</script>
+{% endblock %}

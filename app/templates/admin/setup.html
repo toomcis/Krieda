@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}admin setup{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1>create <span>admin account</span></h1>
+  <p class="text-sm text-muted" style="margin-bottom:1.5rem">
+    First-time setup. This page locks after you create the account.
+  </p>
+  <form method="POST">
+    <div class="field">
+      <label>username</label>
+      <input type="text" name="username" autofocus required>
+    </div>
+    <div class="field">
+      <label>password</label>
+      <input type="password" name="password" required minlength="8">
+    </div>
+    <button type="submit" class="btn btn--primary btn--full">create admin</button>
+  </form>
+</div>
+{% endblock %}

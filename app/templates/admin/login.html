@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}admin login{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1>admin <span>login</span></h1>
+  <form method="POST">
+    <div class="field">
+      <label>username</label>
+      <input type="text" name="username" autofocus required autocomplete="username">
+    </div>
+    <div class="field">
+      <label>password</label>
+      <input type="password" name="password" required autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn btn--primary btn--full">sign in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'editor' %}my notes{% else %}browse{% endif %}{% endblock %}
+{% block content %}
+<div class="wrap--wide">
+  <div class="ph">
+    <div class="ph__row">
+      <div>
+        <h1>{% if mode == 'editor' %}my notes{% else %}browse{% endif %}</h1>
+        <p>{{ notes|length }} note{% if notes|length != 1 %}s{% endif %}
+          {% if subject_filter %}&nbsp;·&nbsp; <span class="text-mono">{{ subject_filter }}</span>{% endif %}
+          {% if status_filter %}&nbsp;·&nbsp; {{ status_filter }}{% endif %}
+          {% if include_tags %}&nbsp;·&nbsp; +{{ include_tags | join(', +') }}{% endif %}
+          {% if exclude_tags %}&nbsp;·&nbsp; -{{ exclude_tags | join(', -') }}{% endif %}
+        </p>
+      </div>
+      {% if mode == 'editor' %}
+        <a href="{{ url_for('notes.new_note') }}" class="btn btn--primary">+ new note</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Filter panel -->
+  <form method="GET" id="filter-form">
+    <div class="filter-panel">
+      <div class="filter-panel__row">
+        <!-- Subject -->
+        <select name="subject" onchange="document.getElementById('filter-form').submit()">
+          <option value="">all subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.slug }}" {% if subject_filter == s.slug %}selected{% endif %}>
+              {{ s.name }} ({{ s.slug }})
+            </option>
+          {% endfor %}
+        </select>
+
+        {% if mode == 'viewer' %}
+          <!-- User -->
+          <select name="user" onchange="document.getElementById('filter-form').submit()">
+            <option value="">all users</option>
+            {% for u in users %}
+              <option value="{{ u.username }}" {% if user_filter == u.username %}selected{% endif %}>
+                {{ u.username }}
+              </option>
+            {% endfor %}
+          </select>
+        {% endif %}
+
+        <!-- Status -->
+        <select name="status" onchange="document.getElementById('filter-form').submit()">
+          <option value="">all statuses</option>
+          {% for st in ['incomplete','in-progress','done'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Clear -->
+        {% if subject_filter or user_filter or status_filter or include_tags or exclude_tags %}
+          <a href="{{ request.path }}" class="btn btn--sm">clear all</a>
+        {% endif %}
+
+        <!-- Toggle tag panel -->
+        <button type="button" class="btn btn--sm" onclick="toggleTags()"
+                id="tag-toggle-btn">
+          tags{% if include_tags or exclude_tags %}
+            <span style="color:var(--text2)"> ({{ (include_tags|length) + (exclude_tags|length) }})</span>
+          {% endif %}
+        </button>
+      </div>
+
+      <!-- Tag filter panel (hidden by default unless tags active) -->
+      <div class="tag-filter-panel" id="tag-panel"
+           style="display:{% if include_tags or exclude_tags %}block{% else %}none{% endif %}">
+
+        <!-- Hidden inputs to preserve selected tags on submit -->
+        {% for t in include_tags %}
+          <input type="hidden" name="itag" value="{{ t }}">
+        {% endfor %}
+        {% for t in exclude_tags %}
+          <input type="hidden" name="xtag" value="{{ t }}">
+        {% endfor %}
+
+        <div class="tag-filter-panel__section">
+          <span class="tag-filter-panel__label">include</span>
+          <div class="tag-filter-panel__tags" id="itag-area">
+            {% for tag in all_tags %}
+              <button type="button"
+                      class="tag tag-filter-btn {% if tag in include_tags %}tag-filter-btn--include{% endif %}"
+                      onclick="toggleTag('include', '{{ tag }}')">{{ tag }}</button>
+            {% endfor %}
+          </div>
+          <input type="text" placeholder="search tags…" class="tag-search-input"
+                 oninput="filterTagBtns(this, 'itag-area')">
+        </div>
+
+        <div class="tag-filter-panel__section" style="margin-top:.75rem">
+          <span class="tag-filter-panel__label">exclude</span>
+          <div class="tag-filter-panel__tags" id="xtag-area">
+            {% for tag in all_tags %}
+              <button type="button"
+                      class="tag tag-filter-btn {% if tag in exclude_tags %}tag-filter-btn--exclude{% endif %}"
+                      onclick="toggleTag('exclude', '{{ tag }}')">{{ tag }}</button>
+            {% endfor %}
+          </div>
+          <input type="text" placeholder="search tags…" class="tag-search-input"
+                 oninput="filterTagBtns(this, 'xtag-area')">
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {% if notes %}
+    <div class="note-grid">
+      {% for n in notes %}
+        {% if mode == 'editor' %}
+          {% set href = url_for('notes.edit_note', subject_slug=n.subject_slug or '__', note_slug=n.slug) %}
+        {% else %}
+          {% set href = url_for('notes.view_short', subject_slug=n.subject_slug or '__', note_slug=n.slug) %}
+        {% endif %}
+        <a class="note-card" href="{{ href }}">
+          <div class="note-card__title">{{ n.title or n.slug }}</div>
+          <div class="note-card__meta">
+            {% if n.subject_slug %}<span class="text-mono">{{ n.subject_slug }}</span>{% endif %}
+            {% if mode == 'viewer' %}<span>{{ n.username }}</span>{% endif %}
+            {% if n.class_date %}<span>{{ n.class_date }}</span>{% endif %}
+            <span>{{ n.updated_at | ts }}</span>
+          </div>
+          <div style="margin-top:.15rem">
+            <span class="badge badge--{{ n.status }}">{{ n.status }}</span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      {% if mode == 'editor' %}
+        no notes yet &nbsp;·&nbsp; <a href="{{ url_for('notes.new_note') }}">create your first</a>
+      {% else %}
+        no notes found
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleTags() {
+  const panel = document.getElementById('tag-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function toggleTag(type, tag) {
+  const form = document.getElementById('filter-form');
+  const paramName = type === 'include' ? 'itag' : 'xtag';
+  const existing = [...form.querySelectorAll(`input[name="${paramName}"]`)];
+  const found = existing.find(i => i.value === tag);
+  if (found) {
+    found.remove();
+  } else {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = paramName;
+    input.value = tag;
+    form.appendChild(input);
+  }
+  form.submit();
+}
+
+function filterTagBtns(input, areaId) {
+  const q = input.value.toLowerCase();
+  document.querySelectorAll(`#${areaId} .tag-filter-btn`).forEach(btn => {
+    btn.style.display = btn.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

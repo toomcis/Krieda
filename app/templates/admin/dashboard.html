@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+{% block title %}admin dashboard{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="ph">
+    <div class="ph__row">
+      <div>
+        <h1>admin dashboard</h1>
+        <p>notes · subjects · users · AI</p>
+      </div>
+      <div class="row" style="gap:.5rem">
+        <form method="POST" action="{{ url_for('admin.toggle_private_mode') }}">
+          <button type="submit" class="btn btn--sm {% if private_mode %}btn--primary{% endif %}">
+            private mode: {{ 'on' if private_mode else 'off' }}
+          </button>
+        </form>
+        <a href="{{ url_for('admin.logout') }}" class="btn btn--sm">logout</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Pending approvals ── -->
+  {% if pending %}
+  <div class="admin-card">
+    <h2>pending approvals ({{ pending|length }})</h2>
+    <table class="admin-table">
+      <thead><tr><th>username</th><th>email</th><th>registered</th><th></th></tr></thead>
+      <tbody>
+        {% for u in pending %}
+          <tr>
+            <td class="text-mono">{{ u.username }}</td>
+            <td>{{ u.email }}</td>
+            <td class="text-xs text-muted">{{ u.created_at | ts }}</td>
+            <td>
+              <div class="row" style="gap:.35rem">
+                <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.id) }}">
+                  <button class="btn btn--sm btn--primary">approve</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.ban_user', user_id=u.id) }}">
+                  <button class="btn btn--sm btn--danger">ban</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- ── Note management ── -->
+  <div class="admin-card">
+    <h2>notes ({{ notes|length }})</h2>
+    <form method="GET" style="margin-bottom:1rem">
+      <div class="row" style="gap:.5rem;flex-wrap:wrap">
+        <input type="text" name="q" value="{{ q }}" placeholder="search title or slug…"
+               class="inp" style="flex:1;min-width:160px">
+        <select name="subject" class="inp" style="width:auto">
+          <option value="">all subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.slug }}" {% if subject_filter == s.slug %}selected{% endif %}>
+              {{ s.name }} ({{ s.slug }})
+            </option>
+          {% endfor %}
+        </select>
+        <select name="status" class="inp" style="width:auto">
+          <option value="">all statuses</option>
+          {% for st in ['incomplete','in-progress','done'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <select name="user" class="inp" style="width:auto">
+          <option value="">all users</option>
+          {% for u in all_users %}
+            <option value="{{ u.username }}" {% if user_filter == u.username %}selected{% endif %}>
+              {{ u.username }}
+            </option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn--sm">filter</button>
+        {% if q or subject_filter or status_filter or user_filter %}
+          <a href="{{ url_for('admin.dashboard') }}" class="btn btn--sm">clear</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if notes %}
+      <table class="admin-table">
+        <thead>
+          <tr><th>title / slug</th><th>user</th><th>subject</th><th>status</th><th>updated</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for n in notes %}
+            <tr>
+              <td>
+                <a href="{{ url_for('notes.view_note', username=n.username, subject_slug=n.subject_slug or '__', note_slug=n.slug) }}"
+                   class="text-mono text-sm" target="_blank">
+                  {{ n.title or n.slug }}
+                </a>
+              </td>
+              <td class="text-xs text-muted">{{ n.username }}</td>
+              <td class="text-mono text-xs">{{ n.subject_slug or '—' }}</td>
+              <td><span class="badge badge--{{ n.status }}">{{ n.status }}</span></td>
+              <td class="text-xs text-muted">{{ n.updated_at | ts }}</td>
+              <td>
+                <div class="row" style="gap:.35rem">
+                  {% if n.subject_slug %}
+                    <a href="{{ url_for('notes.edit_note', subject_slug=n.subject_slug, note_slug=n.slug) }}"
+                       class="btn btn--sm" target="_blank">edit</a>
+                  {% endif %}
+                  <form method="POST" action="{{ url_for('admin.delete_note', note_id=n.id) }}"
+                        onsubmit="return confirm('Force delete this note?')">
+                    <button class="btn btn--sm btn--danger">delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty" style="padding:1.5rem">no notes found</div>
+    {% endif %}
+  </div>
+
+  <!-- ── All users ── -->
+  <div class="admin-card">
+    <h2>users ({{ users|length }})</h2>
+    {% if users %}
+      <table class="admin-table">
+        <thead><tr><th>username</th><th>email</th><th>status</th><th>joined</th><th></th></tr></thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td class="text-mono">{{ u.username }}</td>
+              <td class="text-sm">{{ u.email }}</td>
+              <td>
+                {% if u.is_banned %}
+                  <span class="badge badge--incomplete">banned</span>
+                {% elif not u.is_approved %}
+                  <span class="badge badge--in-progress">pending</span>
+                {% else %}
+                  <span class="badge badge--done">active</span>
+                {% endif %}
+              </td>
+              <td class="text-xs text-muted">{{ u.created_at | ts }}</td>
+              <td>
+                <div class="row" style="gap:.35rem">
+                  {% if u.is_banned %}
+                    <form method="POST" action="{{ url_for('admin.unban_user', user_id=u.id) }}">
+                      <button class="btn btn--sm">unban</button>
+                    </form>
+                  {% elif not u.is_approved %}
+                    <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.id) }}">
+                      <button class="btn btn--sm btn--primary">approve</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('admin.ban_user', user_id=u.id) }}">
+                      <button class="btn btn--sm btn--danger">ban</button>
+                    </form>
+                  {% else %}
+                    <form method="POST" action="{{ url_for('admin.ban_user', user_id=u.id) }}"
+                          onsubmit="return confirm('Ban {{ u.username }}?')">
+                      <button class="btn btn--sm btn--danger">ban</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty" style="padding:1.5rem">no users yet</div>
+    {% endif %}
+  </div>
+
+  <!-- ── AI settings ── -->
+  <div class="admin-card">
+    <h2>AI settings</h2>
+    <form method="POST" action="{{ url_for('admin.save_ai_settings') }}">
+      <div class="row" style="flex-wrap:wrap;gap:.75rem;align-items:flex-end;margin-bottom:1rem">
+        <div class="field" style="margin:0;flex:2;min-width:200px">
+          <label>Ollama URL</label>
+          <input type="text" name="ollama_url" class="inp"
+                 value="{{ ai.ollama_url }}" placeholder="http://192.168.1.x:11434">
+        </div>
+        <div class="field" style="margin:0;flex:1;min-width:140px">
+          <label>model</label>
+          <input type="text" name="ollama_model" class="inp"
+                 value="{{ ai.ollama_model }}" placeholder="qwen2.5:latest">
+        </div>
+      </div>
+      <div class="row" style="gap:1.5rem;margin-bottom:1rem;flex-wrap:wrap">
+        <label class="field--check" style="margin:0">
+          <input type="checkbox" name="ai_enabled" {% if ai.ai_enabled %}checked{% endif %}>
+          <span>enable AI features</span>
+        </label>
+        <label class="field--check" style="margin:0">
+          <input type="checkbox" name="vision_enabled" {% if ai.vision_enabled %}checked{% endif %}>
+          <span>enable vision (image to markdown)</span>
+        </label>
+      </div>
+      <button type="submit" class="btn btn--primary">save AI settings</button>
+      {% if ai.ai_enabled %}
+        &nbsp;
+        <a href="{{ url_for('ai.ai_page') }}" class="btn btn--sm" target="_blank">open AI tools</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- ── Add subject ── -->
+  <div class="admin-card">
+    <h2>add subject</h2>
+    <form method="POST" action="{{ url_for('admin.add_subject') }}">
+      <div class="row" style="align-items:flex-end;gap:.75rem;flex-wrap:wrap">
+        <div class="field" style="margin:0;width:90px">
+          <label>slug</label>
+          <input type="text" name="slug" class="inp" placeholder="elm"
+                 maxlength="5" pattern="[a-z0-9]{1,5}" required>
+        </div>
+        <div class="field" style="margin:0;flex:1;min-width:160px">
+          <label>name</label>
+          <input type="text" name="name" class="inp" placeholder="Elektricke merania" required>
+        </div>
+        <div class="field" style="margin:0;flex:2;min-width:200px">
+          <label>aliases (comma-separated)</label>
+          <input type="text" name="aliases" class="inp" placeholder="merania, elmerania">
+        </div>
+        <div><button type="submit" class="btn btn--primary">add</button></div>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Subjects ── -->
+  <div class="admin-card">
+    <h2>subjects ({{ subjects|length }})</h2>
+    {% if subjects %}
+      <table class="admin-table">
+        <thead><tr><th>slug</th><th>name</th><th>aliases</th><th></th></tr></thead>
+        <tbody>
+          {% for s in subjects %}
+            <tr>
+              <td class="text-mono">{{ s.slug }}</td>
+              <td>{{ s.name }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin.update_aliases', subject_id=s.id) }}"
+                      style="display:flex;gap:.4rem;align-items:center">
+                  <input type="text" name="aliases" value="{{ s.aliases or '' }}"
+                         placeholder="alias1, alias2"
+                         style="background:var(--bg);border:1px solid var(--border);color:var(--text);
+                                padding:.28rem .55rem;border-radius:var(--r);font-size:.78rem;
+                                width:220px;outline:none">
+                  <button type="submit" class="btn btn--sm">save</button>
+                </form>
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('admin.delete_subject', subject_id=s.id) }}"
+                      onsubmit="return confirm('Delete {{ s.name }}?')">
+                  <button type="submit" class="btn btn--sm btn--danger">delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty" style="padding:1.5rem">no subjects yet</div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

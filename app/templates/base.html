@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}notes{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/additions.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav__inner">
+    <span class="nav__brand">m<b>.</b>toomcis<b>.</b>eu</span>
+    <div class="nav__links">
+      <a href="{{ url_for('notes.browse_viewer') }}"
+         class="{% if request.path == '/v' or request.path.startswith('/v/') %}is-active{% endif %}">browse</a>
+      <a href="{{ url_for('notes.search') }}"
+         class="{% if request.path == '/search' %}is-active{% endif %}">search</a>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('notes.browse_editor') }}"
+           class="{% if request.path == '/e' or request.path.startswith('/e/') %}is-active{% endif %}">my notes</a>
+        <a href="{{ url_for('notes.new_note') }}">+ new</a>
+        {% set ai_row = g._db.execute('SELECT ai_enabled FROM admin WHERE id=1').fetchone() if g._db else None %}
+        {% if ai_row and ai_row['ai_enabled'] %}
+          <button id="ai-nav-btn" class="btn btn--sm nav-ai-btn
+            {% if request.path.startswith('/e/') %}nav-ai-btn--active{% endif %}"
+            onclick="if(window.openAiPopup) openAiPopup(); else window.location.href='{{ url_for('ai.ai_page') }}';"
+            title="AI tools (Ctrl+K)">AI</button>
+        {% endif %}
+        <a href="{{ url_for('auth.setup_2fa') }}">2fa</a>
+        <a href="{{ url_for('auth.logout') }}">logout</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}"
+           class="{% if request.path == '/login' %}is-active{% endif %}">login</a>
+        <a href="{{ url_for('auth.register') }}"
+           class="{% if request.path == '/register' %}is-active{% endif %}">register</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+{% with messages = get_flashed_messages() %}{% if messages %}
+  <div class="wrap mt2">
+    <ul class="flashes">
+      {% for m in messages %}<li>{{ m }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}{% endwith %}
+
+{% block content %}{% endblock %}
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

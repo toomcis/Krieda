@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+{% block title %}AI tools{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="ph">
+    <h1>AI tools</h1>
+    <p>powered by Ollama — output streams in real time</p>
+  </div>
+
+  <!-- Tab switcher -->
+  <div class="ai-tabs" id="ai-tabs">
+    <button class="ai-tab is-active" onclick="switchTab('text', this)">text to markdown</button>
+    {% if vision_enabled %}
+      <button class="ai-tab" onclick="switchTab('image', this)">image to markdown</button>
+    {% endif %}
+  </div>
+
+  <!-- Text to markdown -->
+  <div class="ai-panel" id="panel-text">
+    <div class="ai-split">
+      <div class="ai-split__left">
+        <div class="ai-panel__label">paste your plain text</div>
+        <textarea id="text-input" class="ai-textarea"
+                  placeholder="Paste your raw notes here…"></textarea>
+        <div class="ai-actions">
+          <button class="btn btn--primary" onclick="formatText()" id="btn-format-text">
+            format
+          </button>
+          <button class="btn btn--sm" onclick="copyOutput()" id="btn-copy" style="display:none">
+            copy markdown
+          </button>
+          <button class="btn btn--sm" onclick="insertIntoEditor()" id="btn-insert" style="display:none">
+            open in editor
+          </button>
+          <span class="ai-stats" id="text-stats"></span>
+        </div>
+      </div>
+      <div class="ai-split__right">
+        <div class="ai-panel__label">preview</div>
+        <div class="ai-preview prose" id="text-preview"></div>
+        <pre class="ai-raw" id="text-raw" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+
+  {% if vision_enabled %}
+  <!-- Image to markdown -->
+  <div class="ai-panel" id="panel-image" style="display:none">
+    <div class="ai-split">
+      <div class="ai-split__left">
+        <div class="ai-panel__label">upload image</div>
+        <div class="ai-upload-area" id="upload-area"
+             onclick="document.getElementById('image-input').click()"
+             ondrop="handleDrop(event)" ondragover="event.preventDefault()">
+          <input type="file" id="image-input" accept="image/*" style="display:none"
+                 onchange="handleFileSelect(this)">
+          <div id="upload-placeholder">
+            <span style="font-size:1.5rem">📷</span><br>
+            click or drag image here
+          </div>
+          <img id="upload-preview" style="display:none;max-width:100%;border-radius:var(--r)">
+        </div>
+        <div class="ai-actions" style="margin-top:.75rem">
+          <button class="btn btn--primary" onclick="formatImage()" id="btn-format-image" disabled>
+            transcribe
+          </button>
+          <button class="btn btn--sm" onclick="copyOutput('image')" id="btn-copy-img" style="display:none">
+            copy markdown
+          </button>
+          <span class="ai-stats" id="image-stats"></span>
+        </div>
+      </div>
+      <div class="ai-split__right">
+        <div class="ai-panel__label">transcription</div>
+        <div class="ai-preview prose" id="image-preview"></div>
+        <pre class="ai-raw" id="image-raw" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let textOutput = '';
+let imageOutput = '';
+let selectedFile = null;
+let activeTab = 'text';
+
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.ai-tab').forEach(b => b.classList.remove('is-active'));
+  btn.classList.add('is-active');
+  document.querySelectorAll('.ai-panel').forEach(p => p.style.display = 'none');
+  document.getElementById(`panel-${tab}`).style.display = 'block';
+}
+
+// ── Text formatting ───────────────────────────────────────────
+async function formatText() {
+  const text = document.getElementById('text-input').value.trim();
+  if (!text) return;
+
+  const btn     = document.getElementById('btn-format-text');
+  const preview = document.getElementById('text-preview');
+  const raw     = document.getElementById('text-raw');
+  const stats   = document.getElementById('text-stats');
+
+  btn.disabled = true;
+  btn.textContent = 'formatting…';
+  preview.innerHTML = '';
+  textOutput = '';
+  stats.textContent = '';
+
+  const formData = new FormData();
+  formData.append('text', text);
+
+  await streamResponse('/ai/format-text', formData, {
+    onToken(token, tokens, tps) {
+      textOutput += token;
+      preview.innerHTML = marked.parse(textOutput);
+      stats.textContent = `${tokens} tokens · ${tps} tok/s`;
+    },
+    onDone() {
+      btn.disabled = false;
+      btn.textContent = 'format';
+      document.getElementById('btn-copy').style.display = 'inline-flex';
+      document.getElementById('btn-insert').style.display = 'inline-flex';
+    },
+    onError(msg) {
+      preview.innerHTML = `<span style="color:#b94040">${msg}</span>`;
+      btn.disabled = false;
+      btn.textContent = 'format';
+    }
+  });
+}
+
+// ── Image formatting ──────────────────────────────────────────
+function handleFileSelect(input) {
+  if (!input.files.length) return;
+  selectedFile = input.files[0];
+  const url = URL.createObjectURL(selectedFile);
+  document.getElementById('upload-preview').src = url;
+  document.getElementById('upload-preview').style.display = 'block';
+  document.getElementById('upload-placeholder').style.display = 'none';
+  document.getElementById('btn-format-image').disabled = false;
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    document.getElementById('upload-preview').src = url;
+    document.getElementById('upload-preview').style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+    document.getElementById('btn-format-image').disabled = false;
+  }
+}
+
+async function formatImage() {
+  if (!selectedFile) return;
+
+  const btn     = document.getElementById('btn-format-image');
+  const preview = document.getElementById('image-preview');
+  const stats   = document.getElementById('image-stats');
+
+  btn.disabled = true;
+  btn.textContent = 'transcribing…';
+  preview.innerHTML = '';
+  imageOutput = '';
+  stats.textContent = '';
+
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+
+  await streamResponse('/ai/format-image', formData, {
+    onToken(token, tokens, tps) {
+      imageOutput += token;
+      preview.innerHTML = marked.parse(imageOutput);
+      stats.textContent = `${tokens} tokens · ${tps} tok/s`;
+    },
+    onDone() {
+      btn.disabled = false;
+      btn.textContent = 'transcribe';
+      document.getElementById('btn-copy-img').style.display = 'inline-flex';
+    },
+    onError(msg) {
+      preview.innerHTML = `<span style="color:#b94040">${msg}</span>`;
+      btn.disabled = false;
+      btn.textContent = 'transcribe';
+    }
+  });
+}
+
+// ── Stream helper (fetch + ReadableStream) ────────────────────
+async function streamResponse(url, formData, { onToken, onDone, onError }) {
+  try {
+    const resp = await fetch(url, { method: 'POST', body: formData });
+    if (!resp.ok) {
+      onError(`Server error ${resp.status}`);
+      return;
+    }
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const data = JSON.parse(line.slice(6));
+          if (data.error) { onError(data.error); return; }
+          if (data.token !== undefined) onToken(data.token, data.tokens, data.tps);
+          if (data.done) onDone();
+        } catch {}
+      }
+    }
+  } catch (e) {
+    onError(e.message || 'Connection error');
+  }
+}
+
+// ── Utilities ─────────────────────────────────────────────────
+function copyOutput(tab) {
+  const text = tab === 'image' ? imageOutput : textOutput;
+  navigator.clipboard.writeText(text);
+}
+
+function insertIntoEditor() {
+  if (!textOutput) return;
+  const params = new URLSearchParams({ prefill: textOutput });
+  window.location.href = `/e/new?${params}`;
+}
+</script>
+{% endblock %}
